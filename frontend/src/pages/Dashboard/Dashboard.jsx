@@ -596,6 +596,44 @@ function Dashboard() {
           )}
         </section>
 
+        {dashboard.wallet.tier && (
+          <section aria-label="Transaction tier and limits" className="transaction-tier-card">
+            <div className="transaction-tier-heading">
+              <div>
+                <span className="transaction-tier-kicker">VERIFICATION & LIMITS</span>
+                <h2>Tier {dashboard.wallet.tier.level} · {dashboard.wallet.tier.name}</h2>
+              </div>
+              {dashboard.wallet.tier.nextTier && (
+                <Link className="transaction-tier-upgrade" to="/more">
+                  Upgrade for higher limits
+                </Link>
+              )}
+            </div>
+            <div className="transaction-tier-usage">
+              <article>
+                <strong>Deposits</strong>
+                <span>Up to {formatMoney(dashboard.wallet.tier.deposit.perTransaction, currency)} per deposit</span>
+                <small>{formatMoney(dashboard.wallet.tier.deposit.dailyRemaining, currency)} left today · {formatMoney(dashboard.wallet.tier.deposit.monthlyRemaining, currency)} this month</small>
+              </article>
+              <article>
+                <strong>Withdrawals</strong>
+                <span>Up to {formatMoney(dashboard.wallet.tier.withdrawal.perTransaction, currency)} per withdrawal</span>
+                <small>{formatMoney(dashboard.wallet.tier.withdrawal.dailyRemaining, currency)} left today · {formatMoney(dashboard.wallet.tier.withdrawal.monthlyRemaining, currency)} this month</small>
+              </article>
+            </div>
+            {dashboard.wallet.tier.nextTier && (
+              <p>
+                {dashboard.wallet.tier.level === 0
+                  ? 'Complete identity verification to request a higher transaction tier.'
+                  : dashboard.wallet.tier.nextTier.level === 3
+                    ? 'Contact support to request enhanced verification for higher limits.'
+                    : 'Contact support to review the verification needed for the next tier.'}
+                {' '}Your tier only increases after the required checks are approved.
+              </p>
+            )}
+          </section>
+        )}
+
         <section className="quick-actions" id="wallet-actions" aria-label="Account actions">
           {quickActions.map((action) => (
             <button
@@ -662,6 +700,21 @@ function Dashboard() {
                     <small>Only confirmed wallet funds are available.</small>
                   </div>
                 </>
+              )}
+              {dashboard.wallet.tier && (
+                <div className="wallet-tier-limit-note">
+                  <strong>Tier {dashboard.wallet.tier.level} · {dashboard.wallet.tier.name}</strong>
+                  <span>
+                    {walletAction === 'deposit'
+                      ? `Deposit limit: ${formatMoney(dashboard.wallet.tier.deposit.perTransaction, currency)} per transaction, ${formatMoney(dashboard.wallet.tier.deposit.dailyRemaining, currency)} remaining today.`
+                      : `Withdrawal limit: ${formatMoney(dashboard.wallet.tier.withdrawal.perTransaction, currency)} per transaction, ${formatMoney(dashboard.wallet.tier.withdrawal.dailyRemaining, currency)} remaining today.`}
+                  </span>
+                  {dashboard.wallet.tier.nextTier && (
+                    <Link to="/more">
+                      Upgrade your tier to perform higher transactions
+                    </Link>
+                  )}
+                </div>
               )}
               <form className="wallet-action-form" onSubmit={handleWalletAction}>
                 {(walletAction === 'deposit' || withdrawalStep === 1) && (
