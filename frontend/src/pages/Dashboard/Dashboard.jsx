@@ -4,6 +4,8 @@ import { notifyUser } from '../../utils/notifications';
 import BrandMark from '../../components/BrandMark';
 import './Dashboard.css';
 
+const MAXIMUM_DEPOSIT_NAIRA = 100000000;
+
 const navigation = [
   { label: 'Home', icon: 'home', target: 'dashboard-top' },
   { label: 'Core Lock', icon: 'lock', path: '/core-lock' },
@@ -668,10 +670,10 @@ function Dashboard() {
                   <strong>Tier {dashboard.wallet.tier.level} · {dashboard.wallet.tier.name}</strong>
                   <span>
                     {walletAction === 'deposit'
-                      ? `Deposit limit: ${formatMoney(dashboard.wallet.tier.deposit.perTransaction, currency)} per transaction, ${formatMoney(dashboard.wallet.tier.deposit.dailyRemaining, currency)} remaining today.`
+                      ? `No tier-based deposit cap. The platform maximum is ${formatMoney(MAXIMUM_DEPOSIT_NAIRA, currency)}; payment-provider limits may also apply.`
                       : `Withdrawal limit: ${formatMoney(dashboard.wallet.tier.withdrawal.perTransaction, currency)} per transaction, ${formatMoney(dashboard.wallet.tier.withdrawal.dailyRemaining, currency)} remaining today.`}
                   </span>
-                  {dashboard.wallet.tier.nextTier && (
+                  {walletAction === 'withdraw' && dashboard.wallet.tier.nextTier && (
                     <Link to="/more">
                       Upgrade your tier to perform higher transactions
                     </Link>
@@ -688,11 +690,7 @@ function Dashboard() {
                         autoFocus={walletAction === 'deposit' || withdrawalStep === 1}
                         inputMode="numeric"
                         max={walletAction === 'deposit'
-                          ? String(Math.min(
-                            dashboard.wallet.tier?.deposit.perTransaction ?? 1000000,
-                            dashboard.wallet.tier?.deposit.dailyRemaining ?? 1000000,
-                            dashboard.wallet.tier?.deposit.monthlyRemaining ?? 1000000,
-                          ))
+                          ? String(MAXIMUM_DEPOSIT_NAIRA)
                           : String(Math.min(
                             Math.floor(dashboard.wallet.balance),
                             dashboard.wallet.tier?.withdrawal.perTransaction ?? Math.floor(dashboard.wallet.balance),

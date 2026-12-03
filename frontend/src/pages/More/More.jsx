@@ -789,8 +789,7 @@ function More() {
                         <div className="more-tier-current">
                           <span>YOUR CURRENT TIER</span>
                           <strong>Tier {verification.currentTier ?? 0} · {currentTier?.name}</strong>
-                          <small>Deposits: up to {formatTierLimit(currentTier?.deposit?.perTransaction)} per transaction</small>
-                          <small>Deposit caps: {formatTierLimit(currentTier?.deposit?.perDay)} daily · {formatTierLimit(currentTier?.deposit?.perMonth)} monthly</small>
+                          <small>Deposits: no tier-based cap; platform and payment-provider limits apply</small>
                           <small>Withdrawals: up to {formatTierLimit(currentTier?.withdrawal?.perTransaction)} per transaction</small>
                           <small>Withdrawal caps: {formatTierLimit(currentTier?.withdrawal?.perDay)} daily · {formatTierLimit(currentTier?.withdrawal?.perMonth)} monthly</small>
                         </div>
@@ -802,7 +801,7 @@ function More() {
                               <ul>{targetTier.requirements.map((requirement) => <li key={requirement}>{requirement}</li>)}</ul>
                             )}
                             <small>
-                              Deposit caps: {formatTierLimit(targetTier.deposit?.perTransaction)} per transaction, {formatTierLimit(targetTier.deposit?.perDay)} daily, {formatTierLimit(targetTier.deposit?.perMonth)} monthly.
+                              Deposits have no tier-based cap; platform and payment-provider limits apply.
                               Withdrawal caps: {formatTierLimit(targetTier.withdrawal?.perTransaction)} per transaction, {formatTierLimit(targetTier.withdrawal?.perDay)} daily, {formatTierLimit(targetTier.withdrawal?.perMonth)} monthly.
                             </small>
                           </div>
