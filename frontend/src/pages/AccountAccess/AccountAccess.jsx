@@ -37,6 +37,9 @@ function AccountAccess() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isLogin = location.pathname === '/login';
+  const isEmailVerification = location.pathname === '/verify-email';
+  const isPasswordReset = location.pathname === '/reset-password';
+  const isEmailChangeConfirmation = location.pathname === '/verify-email-change';
   const requestedProduct = searchParams.get('product');
   const [signupStep, setSignupStep] = useState(0);
   const [signupForm, setSignupForm] = useState({
@@ -53,9 +56,83 @@ function AccountAccess() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState(location.state?.registeredEmail || '');
   const isForgotPassword = location.pathname === '/forgot-password';
+  const [actionPassword, setActionPassword] = useState('');
+  const [actionPasswordConfirmation, setActionPasswordConfirmation] = useState('');
+  const isEmailAction = isEmailVerification || isPasswordReset || isEmailChangeConfirmation;
   const registrationNotice = isLogin && location.state?.accountCreated
-    ? 'Your account is ready. Log in with your new account to continue.'
+    ? location.state.emailVerificationRequired
+      ? 'Your account is ready. Check your email to verify your address before signing in.'
+      : 'Your account is ready. Log in with your new account to continue.'
     : null;
+
+  async function handleAccountAction(event) {
+    event.preventDefault();
+    setNotice(null);
+    if (!event.currentTarget.reportValidity()) return;
+    if (isPasswordReset && (actionPassword.length < PASSWORD_MIN_LENGTH || actionPassword !== actionPasswordConfirmation)) {
+      setNotice({ type: 'error', message: 'Enter matching passwords with at least 8 characters.' });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const endpoint = isForgotPassword
+        ? 'password-reset/request'
+        : isPasswordReset
+          ? 'password-reset/confirm'
+          : isEmailVerification
+            ? 'verification/confirm'
+            : 'email-change/confirm';
+      const body = isForgotPassword
+        ? { email: email.trim() }
+        : isPasswordReset
+          ? { token: searchParams.get('token'), newPassword: actionPassword }
+          : { token: searchParams.get('token') };
+      const response = await fetch(`/api/auth/email/${endpoint}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'We could not complete this request.');
+      setNotice({ type: 'success', message: result.message || 'Your request was completed.' });
+      if (isEmailChangeConfirmation) setTimeout(() => navigate('/login', { replace: true }), 1200);
+    } catch (error) {
+      setNotice({
+        type: 'error',
+        message: error instanceof TypeError
+          ? 'Could not reach the server. Please try again in a moment.'
+          : error.message,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function resendVerification() {
+    setIsSubmitting(true);
+    setNotice(null);
+    try {
+      const response = await fetch('/api/auth/email/verification/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: signupForm.email || email }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'We could not send the verification email.');
+      setNotice({ type: 'success', message: result.message || 'Verification email sent.' });
+    } catch (error) {
+      setNotice({
+        type: 'error',
+        message: error instanceof TypeError
+          ? 'Could not reach the server. Please try again in a moment.'
+          : error.message,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -99,6 +176,7 @@ function AccountAccess() {
           state: {
             accountCreated: true,
             registeredEmail: signupForm.email,
+            emailVerificationRequired: result.emailVerificationRequired === true,
           },
         });
         return;
@@ -130,39 +208,36 @@ function AccountAccess() {
       <main className="access-layout">
         <section className="access-form-column">
           <div className="access-kicker">
-            {isForgotPassword ? 'ACCOUNT ACCESS' : isLogin ? 'WELCOME BACK' : 'YOUR FINANCIAL JOURNEY'}
+            {isForgotPassword || isEmailAction ? 'ACCOUNT ACCESS' : isLogin ? 'WELCOME BACK' : 'YOUR FINANCIAL JOURNEY'}
           </div>
           <h1>
-            {isForgotPassword
-              ? 'Password recovery'
-              : isLogin
-                ? 'Log in to Kalma Capital'
-                : 'Start with a stronger core.'}
+            {isEmailVerification
+              ? 'Verify your email'
+              : isPasswordReset
+                ? 'Choose a new password'
+                : isEmailChangeConfirmation
+                  ? 'Confirm your new email'
+                  : isForgotPassword
+                    ? 'Password recovery'
+                    : isLogin
+                      ? 'Log in to Kalma Capital'
+                      : 'Start with a stronger core.'}
           </h1>
           <p className="access-intro">
-            {isForgotPassword
-              ? 'We want to help you get back into your account safely.'
-              : isLogin
-                ? 'Access your Kalma Capital account and continue where you left off.'
-                : 'Create your profile, tell us what you’re working toward, and explore the products that may fit your plans.'}
+            {isEmailVerification
+              ? 'Confirm your email address to help protect your account.'
+              : isPasswordReset
+                ? 'Set a new password to regain access to your account.'
+                : isEmailChangeConfirmation
+                  ? 'Confirm this change to update the email address on your account.'
+                  : isForgotPassword
+                    ? 'Enter the email address associated with your account and we’ll send recovery instructions if it matches.'
+                    : isLogin
+                      ? 'Access your Kalma Capital account and continue where you left off.'
+                      : 'Create your profile, tell us what you’re working toward, and explore the products that may fit your plans.'}
           </p>
 
-          {isForgotPassword ? (
-            <div className="recovery-notice" role="status">
-              <span className="recovery-icon" aria-hidden="true">i</span>
-              <div>
-                <strong>Self-serve password reset isn’t available yet.</strong>
-                <p>Kalma Capital can’t send a reset link right now. No changes have been made to your account.</p>
-              </div>
-              <Link
-                className="access-submit recovery-login"
-                to="/login"
-                state={email ? { registeredEmail: email } : undefined}
-              >
-                Back to login
-              </Link>
-            </div>
-          ) : !isLogin && (
+          {!isLogin && !isForgotPassword && !isEmailAction && (
             <ol aria-label={`Signup step ${signupStep + 1} of 3`} className="access-steps">
               {['Profile', 'Choose', 'Review'].map((step, index) => (
                 <li className={index === signupStep ? 'is-current' : index < signupStep ? 'is-complete' : ''} key={step}>
@@ -171,7 +246,7 @@ function AccountAccess() {
               ))}
             </ol>
           )}
-            {!isLogin && !isForgotPassword && (
+            {!isLogin && !isForgotPassword && !isEmailAction && (
               <p aria-live="polite" className="signup-step-intro">
                 {[
                   'Start with your legal name and contact details.',
@@ -181,7 +256,76 @@ function AccountAccess() {
               </p>
             )}
 
-            {!isForgotPassword && <form className="access-form" noValidate onSubmit={handleSubmit}>
+            {isForgotPassword || isEmailAction ? (
+              <form className="access-form" noValidate onSubmit={handleAccountAction}>
+                {isForgotPassword && (
+                  <>
+                    <label className="field-label" htmlFor="recovery-email">Email address</label>
+                    <input
+                      className="access-input"
+                      autoComplete="email"
+                      id="recovery-email"
+                      onChange={(event) => setEmail(event.target.value)}
+                      required
+                      type="email"
+                      value={email}
+                    />
+                  </>
+                )}
+                {isPasswordReset && (
+                  <>
+                    <label className="field-label" htmlFor="reset-password">New password</label>
+                    <input
+                      className="access-input"
+                      autoComplete="new-password"
+                      id="reset-password"
+                      minLength={PASSWORD_MIN_LENGTH}
+                      onChange={(event) => setActionPassword(event.target.value)}
+                      required
+                      type="password"
+                      value={actionPassword}
+                    />
+                    <label className="field-label" htmlFor="reset-password-confirmation">Confirm new password</label>
+                    <input
+                      className="access-input"
+                      autoComplete="new-password"
+                      id="reset-password-confirmation"
+                      minLength={PASSWORD_MIN_LENGTH}
+                      onChange={(event) => setActionPasswordConfirmation(event.target.value)}
+                      required
+                      type="password"
+                      value={actionPasswordConfirmation}
+                    />
+                  </>
+                )}
+                {isEmailAction && !searchParams.get('token') && (
+                  <p className="form-status is-error" role="alert">
+                    This link is missing its security token. Open the complete link from your email.
+                  </p>
+                )}
+                <button
+                  aria-busy={isSubmitting}
+                  className="access-submit"
+                  disabled={isSubmitting || (isEmailAction && !searchParams.get('token'))}
+                  type="submit"
+                >
+                  {isSubmitting
+                    ? 'Please wait…'
+                    : isForgotPassword
+                      ? 'Send recovery link'
+                      : isPasswordReset
+                        ? 'Reset password'
+                        : isEmailVerification
+                          ? 'Verify email'
+                          : 'Confirm email change'}
+                </button>
+                {notice && (
+                  <p className={`form-status is-${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>
+                    {notice.message}
+                  </p>
+                )}
+              </form>
+            ) : <form className="access-form" noValidate onSubmit={handleSubmit}>
             {(!isLogin && signupStep === 0) && (
               <>
                 <label className="field-label" htmlFor="full-name">Full name</label>
@@ -352,6 +496,11 @@ function AccountAccess() {
                   </>
                 )}
               </p>
+            )}
+            {registrationNotice && location.state?.emailVerificationRequired && (
+              <button className="signup-edit-link" disabled={isSubmitting} onClick={() => void resendVerification()} type="button">
+                Resend verification email
+              </button>
             )}
           </form>}
 

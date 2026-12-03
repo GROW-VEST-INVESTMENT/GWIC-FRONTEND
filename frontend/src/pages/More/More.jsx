@@ -101,6 +101,7 @@ function More() {
   const [bankPassword, setBankPassword] = useState('');
   const [bankForm, setBankForm] = useState({ accountNumber: '', bankCode: '', search: '' });
   const [securityForm, setSecurityForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [emailChangeForm, setEmailChangeForm] = useState({ email: '', currentPassword: '' });
   const [verificationForm, setVerificationForm] = useState({
     legalName: '',
     dateOfBirth: '',
@@ -306,6 +307,42 @@ function More() {
       setAccount(result.profile);
       setProfileForm({ phone: result.profile.phone || '' });
       setActionMessage(result.message);
+    } catch (requestError) {
+      showActionError(requestError);
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function resendEmailVerification() {
+    setIsSaving(true);
+    setActionError('');
+    setActionMessage('');
+    try {
+      const result = await accountRequest('/api/auth/email/verification/resend', {
+        method: 'POST',
+        body: { email: account.email },
+      });
+      setActionMessage(result.message);
+    } catch (requestError) {
+      showActionError(requestError);
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function requestEmailChange(event) {
+    event.preventDefault();
+    setIsSaving(true);
+    setActionError('');
+    setActionMessage('');
+    try {
+      const result = await accountRequest('/api/auth/email/email-change/request', {
+        method: 'POST',
+        body: emailChangeForm,
+      });
+      setActionMessage(result.message);
+      setEmailChangeForm({ email: '', currentPassword: '' });
     } catch (requestError) {
       showActionError(requestError);
     } finally {
@@ -668,10 +705,29 @@ function More() {
                       <label>Full name<input autoComplete="name" readOnly value={account.name} /></label>
                       <small className="more-form-note">Your account name can only be updated after an administrator reviews a name-correction request.</small>
                       <label>Email address<input autoComplete="email" readOnly value={account.email} /></label>
-                      <small className="more-form-note">Email changes require a separate verification flow and cannot be changed here.</small>
+                      <small className="more-form-note">Email changes require verification; use the secure form below when it is available.</small>
                       <label>Phone number<input autoComplete="tel" maxLength="32" onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))} type="tel" value={profileForm.phone} /></label>
                       <button className="more-detail-action" disabled={isSaving} type="submit">{isSaving ? 'Saving…' : 'Save profile'}</button>
                       </form>
+                      {account.emailVerificationEnabled && (
+                        <>
+                          <div className={`more-status-card ${account.emailVerified ? 'is-complete' : ''}`}>
+                            <MoreIcon name="shield" />
+                            <span>
+                              <strong>{account.emailVerified ? 'Email verified' : 'Email not verified'}</strong>
+                              <small>{account.emailVerified ? 'Your email is ready for sensitive account actions.' : 'You can still sign in, browse, and deposit. Verify your email before sensitive actions.'}</small>
+                            </span>
+                            {!account.emailVerified && <button className="more-detail-action is-secondary" disabled={isSaving} onClick={resendEmailVerification} type="button">{isSaving ? 'Sending…' : 'Resend link'}</button>}
+                          </div>
+                          <form className="more-form" onSubmit={requestEmailChange}>
+                            <h3>Change email address</h3>
+                            <label>New email address<input autoComplete="email" onChange={(event) => setEmailChangeForm((current) => ({ ...current, email: event.target.value }))} required type="email" value={emailChangeForm.email} /></label>
+                            <label>Current password<input autoComplete="current-password" onChange={(event) => setEmailChangeForm((current) => ({ ...current, currentPassword: event.target.value }))} required type="password" value={emailChangeForm.currentPassword} /></label>
+                            <small className="more-form-note">Your current email stays active until you confirm the link sent to the new address.</small>
+                            <button className="more-detail-action" disabled={isSaving} type="submit">{isSaving ? 'Sending…' : 'Send confirmation link'}</button>
+                          </form>
+                        </>
+                      )}
                       {nameChange?.request && (
                         <div className={`more-status-card ${nameChange.request.status === 'approved' ? 'is-complete' : ''}`}>
                           <MoreIcon name="person" />

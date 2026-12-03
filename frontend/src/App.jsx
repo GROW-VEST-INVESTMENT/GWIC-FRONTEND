@@ -137,6 +137,9 @@ function App() {
         <Route path="/get-started" element={<AccountAccess />} />
         <Route path="/login" element={<AccountAccess />} />
         <Route path="/forgot-password" element={<AccountAccess />} />
+        <Route path="/verify-email" element={<AccountAccess />} />
+        <Route path="/reset-password" element={<AccountAccess />} />
+        <Route path="/verify-email-change" element={<AccountAccess />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/core-lock" element={<CoreLock />} />
         <Route path="/invest/:ticker" element={<InvestStockDetails />} />
